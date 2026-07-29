@@ -64,12 +64,14 @@ jobs:
           .venv/bin/python scripts/measure_metrics.py
 
       - name: Fail if RESUME_METRICS.md still has unmeasured values
+        # Table rows only. The marker also appears in the document's own prose
+        # explaining what it means, so scanning the whole file false-positives.
         run: |
-          if grep -q "MEASURE ME" RESUME_METRICS.md; then
-            echo "RESUME_METRICS.md contains unmeasured placeholders:"
-            grep -n "MEASURE ME" RESUME_METRICS.md
+          if grep -E "^\|.*MEASURE ME" RESUME_METRICS.md; then
+            echo "RESUME_METRICS.md has unmeasured values in its table (above)."
             exit 1
           fi
+          echo "every table value is measured"
 
   docker:
     runs-on: ubuntu-latest

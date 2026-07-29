@@ -8,4 +8,5 @@ htmlcov/
 *.egg-info/
 .env
 data/out/
-docs/figures/*.png
+# docs/figures/*.png are deliberately TRACKED: the README embeds them, and an
+# untracked figure renders as a broken image on GitHub.
