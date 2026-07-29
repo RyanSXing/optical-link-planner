@@ -119,21 +119,59 @@ def _shannon_objective(
 
 def _soft_ladder_objective(
     u_dbm: np.ndarray, link: Link, eta_matrix: np.ndarray, temperature_db: float
-) -> float:
-    """-sum(smoothed ladder capacity). Each rung contributes its bit increment
-    times a logistic centred on its threshold."""
+) -> tuple[float, np.ndarray]:
+    """-sum(smoothed ladder capacity) and its exact gradient w.r.t. dBm.
+
+    Each rung contributes its bit increment times a logistic centred on its
+    threshold, so the staircase becomes differentiable and the optimizer can see
+    the risers:
+
+        bits_i = sum_r inc_r * sigmoid((gsnr_db_i - t_r) / T)
+
+    Differentiating, with sigma_r = sigmoid((g_i - t_r)/T):
+
+        dbits_i/dg_i = sum_r inc_r * sigma_r * (1 - sigma_r) / T
+
+    and the GSNR sensitivity reuses the algebra from `_shannon_objective`. With
+    D_i = A_i + n*p_i*s_i,
+
+        d(ln gsnr_i)/dp_k = delta_ik * A_k / (p_k * D_k)
+                            - 2*n*p_i*M_ik*p_k / D_i
+
+    Converting to the dBm variable cancels the log factors exactly:
+
+        dJ/du_k = -R_s * [ b'_k * A_k/D_k
+                           - 2*n*p_k^2 * sum_i (b'_i * p_i / D_i) * M_ik ]
+
+    Without this the surrogate needed a numerical Jacobian -- 121 extra
+    objective evaluations per iteration on the 120-channel grid -- and the full
+    sweep of ~1050 optimizations took over an hour. `make run` is supposed to be
+    one command, not one command and a coffee break.
+    """
     p_w = dbm_to_w(u_dbm)
-    gsnr, _, _ = _gsnr_and_denominator(link, eta_matrix, p_w)
-    gsnr_db = 10.0 * np.log10(gsnr)
+    p_ase = link.ase_power_w()
+    n = link.n_spans
+    r_s = link.grid.symbol_rate_gbd
+
+    s = eta_matrix @ (p_w**2)
+    d = p_ase + n * p_w * s
+    gsnr_db = 10.0 * np.log10(p_w / d)
 
     bits = np.zeros_like(gsnr_db)
+    dbits_dg = np.zeros_like(gsnr_db)
     previous_bits = 0
     for fmt in FORMATS:
-        threshold = fmt.required_snr_db + link.margin_db
         increment = fmt.bits_per_symbol - previous_bits
-        bits += increment / (1.0 + np.exp(-(gsnr_db - threshold) / temperature_db))
+        sigma = 1.0 / (
+            1.0 + np.exp(-(gsnr_db - (fmt.required_snr_db + link.margin_db)) / temperature_db)
+        )
+        bits += increment * sigma
+        dbits_dg += increment * sigma * (1.0 - sigma) / temperature_db
         previous_bits = fmt.bits_per_symbol
-    return -float(np.sum(bits * link.grid.symbol_rate_gbd))
+
+    value = -float(np.sum(bits * r_s))
+    grad = -r_s * (dbits_dg * p_ase / d - 2.0 * n * p_w**2 * (eta_matrix.T @ (dbits_dg * p_w / d)))
+    return value, grad
 
 
 def _seed_vector(
@@ -215,6 +253,7 @@ def optimize_launch_powers(
             x0,
             args=(link, eta_matrix, temperature_db),
             method="L-BFGS-B",
+            jac=True,
             bounds=bounds,
             options={"maxiter": max_iter},
         )

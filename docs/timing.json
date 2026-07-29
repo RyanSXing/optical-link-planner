@@ -1,0 +1,80 @@
+{
+  "fact_rows": 287280,
+  "fact_table_bytes": 66600960,
+  "timed_route": "Dunant",
+  "unindexed_single_route": {
+    "median_ms": 13.299,
+    "min_ms": 11.135,
+    "max_ms": 25.091,
+    "samples": [
+      11.135,
+      11.4,
+      13.299,
+      25.091,
+      17.912
+    ],
+    "repeats": 5
+  },
+  "unindexed_single_route_plan": "Limit  (cost=6275.29..6275.29 rows=1 width=68) (actual time=30.850..35.646 rows=1 loops=1)\n  Buffers: shared hit=3563\n  ->  Sort  (cost=6275.29..6275.82 rows=210 width=68) (actual time=30.850..35.645 rows=1 loops=1)\n        Sort Key: ((sum(f.capacity_gbps) / 1000.0)) DESC, (min(f.margin_db)) DESC\n        Sort Method: top-N heapsort  Memory: 25kB\n        Buffers: shared hit=3563\n        ->  Finalize GroupAggregate  (cost=6215.79..6272.14 rows=210 width=68) (actual time=30.666..35.622 rows=210 loops=1)\n              Group Key: f.run_key\n              Buffers: shared hit=3563\n              ->  Gather Merge  (cost=6215.79..6264.79 rows=420 width=68) (actual time=30.629..35.480 rows=242 loops=1)\n                    Workers Planned: 2\n                    Workers Launched: 2\n                    Buffers: shared hit=3563\n                    ->  Sort  (cost=5215.76..5216.29 rows=210 width=68) (actual time=10.235..10.253 rows=81 loops=3)\n                          Sort Key: f.run_key\n                          Sort Method: quicksort  Memory: 49kB\n                          Buffers: shared hit=3563\n                          Worker 0:  Sort Method: quicksort  Memory: 25kB\n                          Worker 1:  Sort Method: quicksort  Memory: 28kB\n                          ->  Partial HashAggregate  (cost=5205.04..5207.66 rows=210 width=68) (actual time=10.186..10.212 rows=81 loops=3)\n                                Group Key: f.run_key\n                                Batches: 1  Memory Usage: 160kB\n                                Buffers: shared hit=3549\n                                Worker 0:  Batches: 1  Memory Usage: 40kB\n                                Worker 1:  Batches: 1  Memory Usage: 48kB\n                                ->  Hash Join  (cost=1.20..5145.19 rows=7980 width=14) (actual time=0.054..9.182 rows=6384 loops=3)\n                                      Hash Cond: (f.route_key = r.route_key)\n                                      Buffers: shared hit=3549\n                                      ->  Parallel Seq Scan on fact_channel_performance f  (cost=0.00..4741.00 rows=119700 width=18) (actual time=0.003..4.048 rows=95760 loops=3)\n                                            Buffers: shared hit=3544\n                                      ->  Hash  (cost=1.19..1.19 rows=1 width=4) (actual time=0.028..0.029 rows=1 loops=2)\n                                            Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                            Buffers: shared hit=2\n                                            ->  Seq Scan on dim_route r  (cost=0.00..1.19 rows=1 width=4) (actual time=0.022..0.023 rows=1 loops=2)\n                                                  Filter: (name = 'Dunant'::text)\n                                                  Rows Removed by Filter: 14\n                                                  Buffers: shared hit=2\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.234 ms\nExecution Time: 35.864 ms",
+  "unindexed": {
+    "median_ms": 29.65,
+    "min_ms": 25.345,
+    "max_ms": 32.807,
+    "samples": [
+      32.807,
+      25.345,
+      27.538,
+      30.714,
+      29.65
+    ],
+    "repeats": 5
+  },
+  "unindexed_plan": "Hash Join  (cost=7949.25..8059.54 rows=1 width=49) (actual time=29.556..29.816 rows=15 loops=1)\n  Hash Cond: (ranked.route_key = r.route_key)\n  Buffers: shared hit=3545\n  ->  Subquery Scan on ranked  (cost=7947.91..8058.16 rows=16 width=36) (actual time=29.541..29.797 rows=15 loops=1)\n        Filter: (ranked.rnk = 1)\n        Buffers: shared hit=3544\n        ->  WindowAgg  (cost=7947.91..8018.78 rows=3150 width=80) (actual time=29.541..29.795 rows=15 loops=1)\n              Run Condition: (rank() OVER (?) <= 1)\n              Buffers: shared hit=3544\n              ->  Sort  (cost=7947.91..7955.78 rows=3150 width=68) (actual time=29.485..29.625 rows=3150 loops=1)\n                    Sort Key: rt.route_key, rt.total_tbps DESC, rt.worst_margin_db DESC\n                    Sort Method: quicksort  Memory: 289kB\n                    Buffers: shared hit=3544\n                    ->  Subquery Scan on rt  (cost=7686.12..7764.88 rows=3150 width=68) (actual time=27.067..27.815 rows=3150 loops=1)\n                          Buffers: shared hit=3544\n                          ->  Finalize HashAggregate  (cost=7686.12..7733.38 rows=3150 width=72) (actual time=27.066..27.699 rows=3150 loops=1)\n                                Group Key: f.route_key, f.run_key\n                                Batches: 1  Memory Usage: 1905kB\n                                Buffers: shared hit=3544\n                                ->  Gather  (cost=6938.00..7607.38 rows=6300 width=72) (actual time=23.574..24.508 rows=6114 loops=1)\n                                      Workers Planned: 2\n                                      Workers Launched: 2\n                                      Buffers: shared hit=3544\n                                      ->  Partial HashAggregate  (cost=5938.00..5977.38 rows=3150 width=72) (actual time=20.086..20.686 rows=2038 loops=3)\n                                            Group Key: f.route_key, f.run_key\n                                            Batches: 1  Memory Usage: 1137kB\n                                            Buffers: shared hit=3544\n                                            Worker 0:  Batches: 1  Memory Usage: 1137kB\n                                            Worker 1:  Batches: 1  Memory Usage: 1137kB\n                                            ->  Parallel Seq Scan on fact_channel_performance f  (cost=0.00..4741.00 rows=119700 width=18) (actual time=0.003..3.801 rows=95760 loops=3)\n                                                  Buffers: shared hit=3544\n  ->  Hash  (cost=1.15..1.15 rows=15 width=21) (actual time=0.005..0.006 rows=15 loops=1)\n        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n        Buffers: shared hit=1\n        ->  Seq Scan on dim_route r  (cost=0.00..1.15 rows=15 width=21) (actual time=0.003..0.004 rows=15 loops=1)\n              Buffers: shared hit=1\nPlanning:\n  Buffers: shared hit=3\nPlanning Time: 0.113 ms\nExecution Time: 29.850 ms",
+  "indexed_single_route": {
+    "median_ms": 3.589,
+    "min_ms": 3.5,
+    "max_ms": 4.311,
+    "samples": [
+      4.311,
+      3.546,
+      3.589,
+      3.5,
+      4.086
+    ],
+    "repeats": 5
+  },
+  "indexed_single_route_plan": "Limit  (cost=1573.09..1573.10 rows=1 width=68) (actual time=3.420..3.420 rows=1 loops=1)\n  Buffers: shared hit=148\n  ->  Sort  (cost=1573.09..1573.62 rows=210 width=68) (actual time=3.420..3.420 rows=1 loops=1)\n        Sort Key: ((sum(f.capacity_gbps) / 1000.0)) DESC, (min(f.margin_db)) DESC\n        Sort Method: top-N heapsort  Memory: 25kB\n        Buffers: shared hit=148\n        ->  HashAggregate  (cost=1566.79..1569.94 rows=210 width=68) (actual time=3.371..3.401 rows=210 loops=1)\n              Group Key: f.run_key\n              Batches: 1  Memory Usage: 160kB\n              Buffers: shared hit=148\n              ->  Nested Loop  (cost=0.42..1423.15 rows=19152 width=14) (actual time=0.008..1.695 rows=19152 loops=1)\n                    Buffers: shared hit=148\n                    ->  Seq Scan on dim_route r  (cost=0.00..1.19 rows=1 width=4) (actual time=0.003..0.004 rows=1 loops=1)\n                          Filter: (name = 'Dunant'::text)\n                          Rows Removed by Filter: 14\n                          Buffers: shared hit=1\n                    ->  Index Only Scan using ix_fact_best_config on fact_channel_performance f  (cost=0.42..1230.45 rows=19152 width=18) (actual time=0.004..0.996 rows=19152 loops=1)\n                          Index Cond: (route_key = r.route_key)\n                          Heap Fetches: 488\n                          Buffers: shared hit=147\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.110 ms\nExecution Time: 3.435 ms",
+  "indexed": {
+    "median_ms": 28.632,
+    "min_ms": 25.718,
+    "max_ms": 48.861,
+    "samples": [
+      25.718,
+      26.299,
+      28.632,
+      34.128,
+      48.861
+    ],
+    "repeats": 5
+  },
+  "indexed_plan": "Hash Join  (cost=7949.25..8059.54 rows=1 width=49) (actual time=27.851..28.009 rows=15 loops=1)\n  Hash Cond: (ranked.route_key = r.route_key)\n  Buffers: shared hit=3545\n  ->  Subquery Scan on ranked  (cost=7947.91..8058.16 rows=16 width=36) (actual time=27.842..27.997 rows=15 loops=1)\n        Filter: (ranked.rnk = 1)\n        Buffers: shared hit=3544\n        ->  WindowAgg  (cost=7947.91..8018.78 rows=3150 width=80) (actual time=27.841..27.996 rows=15 loops=1)\n              Run Condition: (rank() OVER (?) <= 1)\n              Buffers: shared hit=3544\n              ->  Sort  (cost=7947.91..7955.78 rows=3150 width=68) (actual time=27.836..27.909 rows=3150 loops=1)\n                    Sort Key: rt.route_key, rt.total_tbps DESC, rt.worst_margin_db DESC\n                    Sort Method: quicksort  Memory: 289kB\n                    Buffers: shared hit=3544\n                    ->  Subquery Scan on rt  (cost=7686.12..7764.88 rows=3150 width=68) (actual time=25.436..26.310 rows=3150 loops=1)\n                          Buffers: shared hit=3544\n                          ->  Finalize HashAggregate  (cost=7686.12..7733.38 rows=3150 width=72) (actual time=25.435..26.177 rows=3150 loops=1)\n                                Group Key: f.route_key, f.run_key\n                                Batches: 1  Memory Usage: 1905kB\n                                Buffers: shared hit=3544\n                                ->  Gather  (cost=6938.00..7607.38 rows=6300 width=72) (actual time=22.895..23.600 rows=6306 loops=1)\n                                      Workers Planned: 2\n                                      Workers Launched: 2\n                                      Buffers: shared hit=3544\n                                      ->  Partial HashAggregate  (cost=5938.00..5977.38 rows=3150 width=72) (actual time=20.371..20.755 rows=2102 loops=3)\n                                            Group Key: f.route_key, f.run_key\n                                            Batches: 1  Memory Usage: 1137kB\n                                            Buffers: shared hit=3544\n                                            Worker 0:  Batches: 1  Memory Usage: 1137kB\n                                            Worker 1:  Batches: 1  Memory Usage: 1137kB\n                                            ->  Parallel Seq Scan on fact_channel_performance f  (cost=0.00..4741.00 rows=119700 width=18) (actual time=0.003..3.970 rows=95760 loops=3)\n                                                  Buffers: shared hit=3544\n  ->  Hash  (cost=1.15..1.15 rows=15 width=21) (actual time=0.006..0.006 rows=15 loops=1)\n        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n        Buffers: shared hit=1\n        ->  Seq Scan on dim_route r  (cost=0.00..1.15 rows=15 width=21) (actual time=0.004..0.005 rows=15 loops=1)\n              Buffers: shared hit=1\nPlanning:\n  Buffers: shared hit=3\nPlanning Time: 0.380 ms\nExecution Time: 28.048 ms",
+  "materialized_view": {
+    "median_ms": 0.01,
+    "min_ms": 0.007,
+    "max_ms": 0.192,
+    "samples": [
+      0.192,
+      0.017,
+      0.01,
+      0.009,
+      0.007
+    ],
+    "repeats": 5
+  },
+  "materialized_view_plan": "Seq Scan on mv_best_config_per_route  (cost=0.00..1.19 rows=1 width=64) (actual time=0.001..0.001 rows=1 loops=1)\n  Filter: (route_name = 'Dunant'::text)\n  Rows Removed by Filter: 14\n  Buffers: shared hit=1\nPlanning Time: 0.005 ms\nExecution Time: 0.002 ms",
+  "materialized_view_route": "Dunant",
+  "mv_refresh_ms": 879.6,
+  "speedup_index_single_route": 3.71,
+  "speedup_index_all_routes": 1.04,
+  "speedup_mv_vs_unindexed_single_route": 1329.9
+}

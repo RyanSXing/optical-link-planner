@@ -1,0 +1,64 @@
+# Exactly three services. The dependency chain is the whole point: `make run` on
+# a clean machine goes schema -> seed -> sweep -> load -> index -> refresh MV ->
+# API serving, with no manual steps in between.
+#
+#   db  --healthy-->  sim  --completed successfully-->  api
+#
+# `sim` is a one-shot job, not a server: it runs the sweep, loads the warehouse,
+# applies indexes, refreshes the materialized view, and exits 0. `api` waits for
+# that exit rather than for a port, which is why it never serves an empty
+# warehouse.
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-olp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olp}
+      POSTGRES_DB: ${POSTGRES_DB:-olp}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -d and -U matter: bare pg_isready reports ready during the initdb
+      # bootstrap, before the real database exists, and sim would then race it.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-olp} -d ${POSTGRES_DB:-olp}"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  sim:
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      OLP_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-olp}:${POSTGRES_PASSWORD:-olp}@db:5432/${POSTGRES_DB:-olp}
+    command: ["python", "scripts/run_sweep.py"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      sim:
+        condition: service_completed_successfully
+    environment:
+      OLP_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-olp}:${POSTGRES_PASSWORD:-olp}@db:5432/${POSTGRES_DB:-olp}
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  pgdata:

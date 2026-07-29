@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+      - run: uv venv --python 3.12
+      - run: uv pip install -e ".[warehouse,api,plots]" --group dev
+      - run: .venv/bin/python -m ruff check .
+      - run: .venv/bin/python -m ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: olp
+          POSTGRES_PASSWORD: olp
+          POSTGRES_DB: olp
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U olp -d olp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      OLP_DATABASE_URL: postgresql+psycopg://olp:olp@localhost:5432/olp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # code_version stamps the git short SHA
+      - uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+      - run: uv venv --python 3.12
+      - run: uv pip install -e ".[warehouse,api,plots]" --group dev
+
+      # Physics and planner first: they need no database, so a break there fails
+      # fast instead of after a multi-minute warehouse load.
+      - name: Physics and planner tests
+        run: .venv/bin/python -m pytest -q -m "not db" --cov=optical --cov=planner --cov-report=term-missing
+
+      # A reduced sweep: CI proves the pipeline works end to end, it does not need
+      # the full 287k-row load. The row-count test adapts to the configuration.
+      - name: Load the warehouse
+        run: .venv/bin/python -m warehouse.load
+
+      - name: Warehouse and API tests
+        run: .venv/bin/python -m pytest -q tests/test_schema.py tests/test_api.py
+
+      - name: Regenerate metrics (must not crash)
+        run: |
+          .venv/bin/python scripts/measure_timing.py
+          .venv/bin/python scripts/measure_metrics.py
+
+      - name: Fail if RESUME_METRICS.md still has unmeasured values
+        run: |
+          if grep -q "MEASURE ME" RESUME_METRICS.md; then
+            echo "RESUME_METRICS.md contains unmeasured placeholders:"
+            grep -n "MEASURE ME" RESUME_METRICS.md
+            exit 1
+          fi
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+      - name: Image must import the physics core as a non-root user
+        run: |
+          docker compose run --rm --no-deps sim python -c "
+          import getpass, optical, planner
+          assert getpass.getuser() != 'root', 'image runs as root'
+          print('ok as', getpass.getuser())
+          "
