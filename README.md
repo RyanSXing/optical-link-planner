@@ -50,9 +50,13 @@ spread — and it is the most interesting thing this project measured.
 
 Low launch power is amplifier-noise limited; high launch power is nonlinear-limited. The marked
 optimum is not fitted — it is the closed form `P_opt = (P_ASE / 2η)^(1/3)` derived below, landing on
-the peak of the numerically swept curve. Note it sits at the same launch power for all three
-reaches: both `P_ASE` and `η` scale with span count, so the count cancels inside the cube root.
-Reach costs GSNR, not launch power.
+the peak of the numerically swept curve.
+
+The two 80 km-span curves peak at the **same** launch power, −2.08 dBm, despite differing by 2.5× in
+reach: both `P_ASE` and `η` scale with span count, so the count cancels inside the cube root. Reach
+costs GSNR, not launch power. The 5,600 km curve peaks lower, at −3.05 dBm, because it uses 65 km
+subsea spans rather than 80 km — a different span loss changes `P_ASE` per span and `L_eff`, which
+does move the optimum. Span *length* matters; span *count* does not.
 
 ### Capacity vs reach, both fiber types
 
