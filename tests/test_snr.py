@@ -142,7 +142,7 @@ def test_reference_link_gsnr_window() -> None:
 
 def test_reference_link_via_link_object_agrees(reference_link: Link) -> None:
     """The Link plumbing must reproduce the same numbers as the loose functions."""
-    p_ase = reference_link.ase_power_w()
+    p_ase = float(reference_link.ase_power_w()[48])
     eta_centre = float(reference_link.eta_total_per_channel()[48])
     p_opt_dbm = float(optimum_launch_power_dbm(p_ase, eta_centre))
     gsnr_db = 10.0 * np.log10(float(max_gsnr_lin(p_ase, eta_centre)))

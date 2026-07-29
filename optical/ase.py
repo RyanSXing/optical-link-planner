@@ -42,9 +42,7 @@ import numpy as np
 from optical.constants import B_REF, NU_C_BAND, db_to_lin, lin_to_db, photon_energy_j
 
 # -10*log10(h*nu*B_ref / 1 mW). Computed, never hardcoded. Rounds to 58.0.
-ASE_REFERENCE_CONSTANT_DB: float = float(
-    -lin_to_db(photon_energy_j(NU_C_BAND) * B_REF / 1e-3)
-)
+ASE_REFERENCE_CONSTANT_DB: float = float(-lin_to_db(photon_energy_j(NU_C_BAND) * B_REF / 1e-3))
 
 
 def amplifier_gain_lin(span_loss_db: float) -> float:

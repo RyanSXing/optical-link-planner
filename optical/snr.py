@@ -79,9 +79,7 @@ def nli_at_optimum_w(p_ase_w: float | np.ndarray) -> np.ndarray:
     return np.asarray(p_ase_w, dtype=float) / 2.0
 
 
-def gsnr_db_sweep(
-    launch_powers_dbm: np.ndarray, p_ase_w: float, eta_total: float
-) -> np.ndarray:
+def gsnr_db_sweep(launch_powers_dbm: np.ndarray, p_ase_w: float, eta_total: float) -> np.ndarray:
     """GSNR in dB over a vector of launch powers. Used for the README figure
     showing the nonlinear rollover."""
     p_w = dbm_to_w(np.asarray(launch_powers_dbm, dtype=float))

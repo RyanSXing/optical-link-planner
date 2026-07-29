@@ -85,7 +85,7 @@ def test_higher_launch_power_raises_osnr_and_lowers_nli_ratio(reference_link: Li
 
 def test_gsnr_peaks_near_the_closed_form_optimum(reference_link: Link) -> None:
     """Sweep the uniform power and confirm the peak lands where snr.py says."""
-    p_ase = reference_link.ase_power_w()
+    p_ase = float(reference_link.ase_power_w()[48])
     eta = float(reference_link.eta_total_per_channel()[48])
     predicted = float(optimum_launch_power_dbm(p_ase, eta))
     sweep = np.arange(-8.0, 4.0, 0.05)
@@ -157,7 +157,9 @@ def test_quadrupling_reach_costs_about_six_db(reference_link: Link) -> None:
 def test_worse_noise_figure_lowers_capacity(reference_link: Link) -> None:
     from dataclasses import replace
 
-    noisy = replace(reference_link, amplifier=replace(reference_link.amplifier, noise_figure_db=9.0))
+    noisy = replace(
+        reference_link, amplifier=replace(reference_link.amplifier, noise_figure_db=9.0)
+    )
     assert total_capacity_tbps(evaluate(noisy, -2.0)) < total_capacity_tbps(
         evaluate(reference_link, -2.0)
     )

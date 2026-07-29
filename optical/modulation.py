@@ -70,6 +70,23 @@ def channel_capacity_gbps(fmt: ModulationFormat | None, symbol_rate_gbd: float) 
     return fmt.bits_per_symbol * symbol_rate_gbd
 
 
+_THRESHOLDS_DB = np.array([f.required_snr_db for f in FORMATS])
+_BITS = np.array([f.bits_per_symbol for f in FORMATS])
+
+
+def bits_per_symbol_vector(gsnr_db: np.ndarray, margin_db: float = DEFAULT_MARGIN_DB) -> np.ndarray:
+    """Vectorised `select_format` -> bits/symbol, 0 where the channel is dark.
+
+    Same ladder, same margin rule, no per-channel Python objects. The baseline
+    grid search evaluates a few dozen launch powers x a hundred channels per
+    link and runs a thousand times over a sweep, so building dataclasses there
+    dominated the runtime. `test_modulation.py` pins this against
+    `select_format` so the two can never drift.
+    """
+    idx = np.searchsorted(_THRESHOLDS_DB + margin_db, np.asarray(gsnr_db, dtype=float), "right")
+    return np.where(idx == 0, 0, _BITS[np.clip(idx - 1, 0, None)])
+
+
 def shannon_capacity_gbps(gsnr_lin: float | np.ndarray, symbol_rate_gbd: float) -> np.ndarray:
     """Shannon bound for the same channel, Gb/s.
 

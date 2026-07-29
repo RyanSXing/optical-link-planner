@@ -29,7 +29,7 @@ from optical.nli import (
 # --- §3.2 unit discipline ------------------------------------------------
 def test_db_per_neper_is_the_power_convention() -> None:
     """4.3429, not 8.686. 10**(-a_db*z/10) must equal exp(-a_np*z)."""
-    assert DB_PER_NEPER == pytest.approx(4.342944819032518, rel=1e-14)
+    assert pytest.approx(4.342944819032518, rel=1e-14) == DB_PER_NEPER
     a_db, z = 0.2, 80.0
     a_np = a_db / DB_PER_NEPER
     assert 10.0 ** (-a_db * z / 10.0) == pytest.approx(math.exp(-a_np * z), rel=1e-12)
@@ -95,8 +95,8 @@ def test_g654e_has_lower_loss_and_lower_gamma_than_g652d() -> None:
 
 # --- psi and the weights -------------------------------------------------
 def test_gn_weights_match_the_reference_implementation() -> None:
-    assert SPM_WEIGHT == pytest.approx(16.0 / 27.0)
-    assert XPM_WEIGHT == pytest.approx(32.0 / 27.0)
+    assert pytest.approx(16.0 / 27.0) == SPM_WEIGHT
+    assert pytest.approx(32.0 / 27.0) == XPM_WEIGHT
 
 
 def test_psi_is_even_in_frequency_offset() -> None:
@@ -114,8 +114,8 @@ def test_psi_spm_term_is_a_single_asinh() -> None:
     """psi(0) = asinh(x) * L_eff^2/(2 pi |b2| L_a) -- the odd part collapses."""
     r_s, l_eff, l_a = 32e9, G652D.effective_length_km(80.0), G652D.asymptotic_length_km
     b2 = abs(G652D.beta2_s2_km)
-    expected = math.asinh(math.pi**2 / 2.0 * l_a * b2 * r_s**2) * l_eff**2 / (
-        2.0 * math.pi * b2 * l_a
+    expected = (
+        math.asinh(math.pi**2 / 2.0 * l_a * b2 * r_s**2) * l_eff**2 / (2.0 * math.pi * b2 * l_a)
     )
     assert float(psi(0.0, r_s, G652D.beta2_s2_km, l_eff, l_a)) == pytest.approx(expected, rel=1e-12)
 

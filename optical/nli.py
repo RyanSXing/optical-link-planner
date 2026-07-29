@@ -90,8 +90,7 @@ def psi(
     df = np.asarray(df_hz, dtype=float)
     k = np.pi**2 * l_a_km * b2 * symbol_rate_bd
     out = (
-        np.arcsinh(k * (df + symbol_rate_bd / 2.0))
-        - np.arcsinh(k * (df - symbol_rate_bd / 2.0))
+        np.arcsinh(k * (df + symbol_rate_bd / 2.0)) - np.arcsinh(k * (df - symbol_rate_bd / 2.0))
     ) / 2.0
     return out * l_eff_km**2 / (2.0 * np.pi * b2 * l_a_km)
 
@@ -189,19 +188,14 @@ def eta_span_closed_form(
     l_eff = fiber.effective_length_km(span_length_km)
     l_a = fiber.asymptotic_length_km
     prefactor = (
-        (8.0 / 27.0)
-        * fiber.gamma_w_km**2
-        * l_eff**2
-        / (np.pi * b2 * l_a * symbol_rate_bd**2)
+        (8.0 / 27.0) * fiber.gamma_w_km**2 * l_eff**2 / (np.pi * b2 * l_a * symbol_rate_bd**2)
     )
     comb = float(n_channels) ** (2.0 * symbol_rate_bd / spacing_hz)
     arg = (np.pi**2 / 2.0) * b2 * l_a * symbol_rate_bd**2 * comb
     return float(prefactor * np.arcsinh(arg))
 
 
-def nli_power_w(
-    eta_matrix: np.ndarray, launch_powers_w: np.ndarray, n_spans: int
-) -> np.ndarray:
+def nli_power_w(eta_matrix: np.ndarray, launch_powers_w: np.ndarray, n_spans: int) -> np.ndarray:
     """P_NLI[i] = n_spans * sum_j eta[i, j] * P[i] * P[j]^2, watts.
 
     Cubic in power overall, but only *linear* in the channel's own power once

@@ -14,7 +14,7 @@ from functools import cached_property
 
 import numpy as np
 
-from optical.ase import ase_power_w, osnr_db_linear_form
+from optical.ase import ase_power_w
 from optical.constants import B_REF, C_LIGHT, dbm_to_w, lin_to_db
 from optical.fiber import Fiber
 from optical.modulation import (
@@ -108,22 +108,46 @@ class Link:
 
     @property
     def span_loss_db(self) -> float:
+        """Span loss at 1550 nm. Band-average figure, used for reporting and
+        for the NLI model; see `span_loss_db_per_channel` for the real thing."""
         return self.fiber.span_loss_db(self.route.actual_span_length_km)
+
+    def span_loss_db_per_channel(self) -> np.ndarray:
+        """Span loss at each channel's own wavelength, dB.
+
+        The amplifier is assumed to restore each channel exactly, so a channel
+        at the lossy end of the band pays its extra loss in ASE on every span.
+        """
+        return np.asarray(
+            self.fiber.span_loss_db_at(self.route.actual_span_length_km, self.grid.wavelengths_nm),
+            dtype=float,
+        )
 
     @property
     def n_spans(self) -> int:
         return self.route.span_count
 
-    def ase_power_w(self, bandwidth_hz: float | None = None) -> float:
-        """Accumulated ASE. Defaults to the symbol-rate bandwidth, which is what
-        belongs in GSNR."""
+    def ase_power_w(self, bandwidth_hz: float | None = None) -> np.ndarray:
+        """Accumulated ASE per channel, watts. Defaults to the symbol-rate
+        bandwidth, which is what belongs in GSNR."""
         bw = self.grid.symbol_rate_bd if bandwidth_hz is None else bandwidth_hz
-        return ase_power_w(
-            self.n_spans, self.amplifier.noise_figure_db, self.span_loss_db, bw
+        return np.asarray(
+            [
+                ase_power_w(self.n_spans, self.amplifier.noise_figure_db, float(loss), bw)
+                for loss in self.span_loss_db_per_channel()
+            ],
+            dtype=float,
         )
 
     def eta_matrix(self) -> np.ndarray:
-        """Per-span NLI coupling matrix, 1/W^2. Cached by the caller if hot."""
+        """Per-span NLI coupling matrix, 1/W^2. Cached by the caller if hot.
+
+        Uses the band-average (1550 nm) attenuation rather than each channel's
+        own. The wavelength dependence of loss reaches NLI only through L_eff,
+        where a 10% swing in alpha moves eta by well under a dB -- an order of
+        magnitude smaller than its effect on ASE, which is exact here. Stated
+        in the README under Limitations.
+        """
         return eta_matrix_span(
             self.fiber,
             self.route.actual_span_length_km,
@@ -170,17 +194,13 @@ def evaluate(link: Link, launch_powers_dbm: np.ndarray | float) -> list[ChannelR
     p_w = dbm_to_w(p_dbm)
 
     p_ase = link.ase_power_w()
-    p_ase_0p1nm = link.ase_power_w(B_REF)
     p_nli = nli_power_w(link.eta_matrix(), p_w, link.n_spans)
 
     snr_ase_db = lin_to_db(p_w / p_ase)
     snr_nli_db = lin_to_db(p_w / p_nli)
     gsnr = gsnr_lin(p_w, p_ase, p_nli)
     gsnr_db = lin_to_db(gsnr)
-    osnr_0p1nm_db = osnr_db_linear_form(
-        p_dbm, link.n_spans, link.amplifier.noise_figure_db, link.span_loss_db, B_REF
-    )
-    _ = p_ase_0p1nm  # kept for clarity of intent; osnr_db_linear_form recomputes it
+    osnr_0p1nm_db = lin_to_db(p_w / link.ase_power_w(B_REF))
 
     out: list[ChannelResult] = []
     for i in range(n):

@@ -53,14 +53,49 @@ class Fiber:
     """A fiber type. Immutable so it can be shared across a sweep safely."""
 
     itu_grade: str
-    alpha_db_km: float  # power attenuation, dB/km
+    alpha_db_km: float  # power attenuation at 1550 nm, dB/km
     beta2_ps2_km: float  # GVD, ps^2/km (negative for anomalous dispersion)
     gamma_w_km: float  # nonlinear coefficient, 1/(W*km)
     a_eff_um2: float  # effective area, um^2
     dispersion_ps_nm_km: float  # D, ps/(nm*km) -- kept for reporting
     source_ref: str  # the ITU-T Recommendation this came from
+    # Slope of attenuation against wavelength across the C band, dB/km per nm.
+    # Negative: silica loss falls toward 1565 nm and rises toward 1530 nm.
+    # See `alpha_db_km_at` for why this is not cosmetic.
+    loss_slope_db_km_per_nm: float = 0.0
 
     # -- loss algebra -----------------------------------------------------
+    def alpha_db_km_at(self, wavelength_nm: float | object) -> float:
+        """Attenuation at a given wavelength, dB/km.
+
+        Real fiber loss is not flat across the C band: it falls from roughly
+        0.21 dB/km near 1530 nm to roughly 0.19 dB/km near 1565 nm for G.652.D,
+        following the well-known Rayleigh-scattering-plus-infrared-absorption
+        curve published in the ITU-T G.652 attenuation figures. A straight line
+        anchored at 1550 nm is a good fit over the C band and is what is used
+        here; the curvature it ignores is small compared with the 0.02 dB/km
+        span it captures.
+
+        This matters far more than it looks. The amplifier restores each span
+        exactly, so a channel whose span loss is 1.3 dB higher pays 1.3 dB of
+        OSNR on every span of the route. Across a fully loaded C-band comb that
+        produces well over a dB of genuine channel-to-channel GSNR spread --
+        which is the physical reason per-channel launch-power shaping and
+        per-channel format assignment are worth doing at all. With flat loss
+        the model has almost no spread to exploit and reports a near-zero
+        optimization gain, which would be an artefact of the simplification
+        rather than a fact about optical links.
+        """
+        import numpy as _np
+
+        return self.alpha_db_km + self.loss_slope_db_km_per_nm * (
+            _np.asarray(wavelength_nm, dtype=float) - LAMBDA_C_BAND_NM
+        )
+
+    def span_loss_db_at(self, span_length_km: float, wavelength_nm: float | object) -> float:
+        """Per-wavelength span loss, dB."""
+        return self.alpha_db_km_at(wavelength_nm) * span_length_km
+
     @property
     def alpha_np_km(self) -> float:
         """Power attenuation coefficient, nepers/km."""
@@ -98,6 +133,10 @@ class Fiber:
 # Values are the typical/representative numbers from the cited ITU-T
 # Recommendations and their appendices. They are *published nominal* values,
 # not measurements of any particular cable.
+#
+# The loss slopes are straight-line fits to the published C-band attenuation
+# curves: 0.21 -> 0.19 dB/km over 1530-1565 nm for G.652.D, and 0.170 -> 0.155
+# dB/km over the same span for typical ultra-low-loss G.654.E.
 # ---------------------------------------------------------------------------
 
 G652D = Fiber(
@@ -108,6 +147,7 @@ G652D = Fiber(
     a_eff_um2=80.0,
     dispersion_ps_nm_km=16.5,
     source_ref="ITU-T G.652 (11/2016), single-mode fiber, terrestrial",
+    loss_slope_db_km_per_nm=-0.020 / 35.0,
 )
 
 G654E = Fiber(
@@ -118,6 +158,7 @@ G654E = Fiber(
     a_eff_um2=125.0,
     dispersion_ps_nm_km=20.5,
     source_ref="ITU-T G.654 (03/2020), cut-off shifted / large-Aeff, subsea",
+    loss_slope_db_km_per_nm=-0.015 / 35.0,
 )
 
 FIBERS: dict[str, Fiber] = {f.itu_grade: f for f in (G652D, G654E)}

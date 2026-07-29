@@ -49,7 +49,7 @@ def test_ase_reference_constant_is_58() -> None:
 
 def test_ase_reference_constant_matches_hand_derivation() -> None:
     expected = -10.0 * math.log10(photon_energy_j(NU_C_BAND) * B_REF / 1e-3)
-    assert ASE_REFERENCE_CONSTANT_DB == pytest.approx(expected, rel=1e-15)
+    assert pytest.approx(expected, rel=1e-15) == ASE_REFERENCE_CONSTANT_DB
 
 
 # --- gain and ASE power --------------------------------------------------

@@ -30,6 +30,9 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.8",
     "httpx>=0.27",
+    # Dev-only: the independent GN-model cross-check in tests/test_gnpy_crosscheck.py.
+    # Deliberately NOT a runtime dependency -- the physics core stays numpy/scipy only.
+    "gnpy>=2.9",
 ]
 
 [build-system]
